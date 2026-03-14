@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>YT Video Hacker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background: radial-gradient(circle at top left, #1a1a2e, #16213e);
+            height: 100vh;
+            overflow: hidden;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(59, 130, 246, 0.5); }
+            50% { border-color: rgba(147, 51, 234, 0.8); }
+        }
+        .active-glow {
+            animation: pulse-border 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-200 font-sans">
+
+    <div id="app" class="flex flex-col h-screen max-w-md mx-auto relative p-4">
+        
+        <header class="flex justify-between items-center mb-6 pt-2">
+            <div>
+                <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">YT Hacker</h1>
+                <p class="text-[10px] uppercase tracking-widest text-slate-500">Video Contextual Intelligence</p>
+            </div>
+            <button onclick="toggleSettings(true)" class="p-2 glass rounded-full hover:bg-white/10 transition-all">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+            </button>
+        </header>
+
+        <div class="glass rounded-2xl p-4 mb-4">
+            <div class="flex flex-col gap-3">
+                <input id="ytUrl" type="text" placeholder="Paste YouTube URL..." 
+                    class="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all">
+                <button onclick="loadVideo()" id="loadBtn" class="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all active:scale-95">
+                    <i data-lucide="zap" class="w-4 h-4"></i>
+                    <span>Load Video</span>
+                </button>
+            </div>
+            <div id="status" class="hidden mt-3 text-center">
+                <div class="flex items-center justify-center gap-2 text-xs text-blue-400">
+                    <div class="animate-spin rounded-full h-3 w-3 border-2 border-blue-400 border-t-transparent"></div>
+                    <span id="statusText">Hacking transcript...</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="chatBox" class="flex-1 glass rounded-2xl mb-4 overflow-hidden flex flex-col">
+            <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+                <div class="flex justify-start">
+                    <div class="glass rounded-2xl rounded-tl-none p-3 max-w-[85%] text-sm">
+                        Ready to extract knowledge. Load a video to begin the interrogation.
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-4 border-t border-white/5 bg-black/20">
+                <div class="flex gap-2">
+                    <input id="userInput" type="text" placeholder="Ask anything about the video..." 
+                        class="flex-1 bg-transparent border-none focus:outline-none text-sm" disabled>
+                    <button onclick="sendMessage()" id="sendBtn" class="text-blue-500 opacity-50 cursor-not-allowed" disabled>
+                        <i data-lucide="send-horizonal" class="w-6 h-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm">
+            <div class="glass w-full max-w-xs rounded-3xl p-6 shadow-2xl">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-bold">System Config</h2>
+                    <button onclick="toggleSettings(false)" class="text-slate-400 hover:text-white"><i data-lucide="x"></i></button>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-slate-500 mb-1 block">OpenRouter API Key</label>
+                        <input id="apiKey" type="password" placeholder="sk-or-..." 
+                            class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-slate-500 mb-1 block">Model Identifier</label>
+                        <input id="modelId" type="text" placeholder="e.g. google/gemini-2.0-flash-001" 
+                            class="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm focus:outline-none">
+                    </div>
+                    <button onclick="saveSettings()" class="w-full bg-white text-black font-bold py-3 rounded-xl mt-2 hover:bg-slate-200 transition-all">
+                        Save Configuration
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let videoContext = "";
+        
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Load Settings
+        window.onload = () => {
+            document.getElementById('apiKey').value = localStorage.getItem('or_api_key') || '';
+            document.getElementById('modelId').value = localStorage.getItem('or_model_name') || 'google/gemini-2.0-flash-001';
+        };
+
+        function toggleSettings(show) {
+            document.getElementById('settingsModal').classList.toggle('hidden', !show);
+        }
+
+        function saveSettings() {
+            localStorage.setItem('or_api_key', document.getElementById('apiKey').value);
+            localStorage.setItem('or_model_name', document.getElementById('modelId').value);
+            toggleSettings(false);
+            addMessage("System", "Settings updated successfully.");
+        }
+
+        async function loadVideo() {
+            const url = document.getElementById('ytUrl').value;
+            if (!url) return alert("Paste a URL first!");
+
+            const status = document.getElementById('status');
+            const loadBtn = document.getElementById('loadBtn');
+            
+            status.classList.remove('hidden');
+            loadBtn.disabled = true;
+            loadBtn.classList.add('opacity-50');
+
+            try {
+                const response = await fetch(`https://r.jina.ai/${url}`);
+                if (!response.ok) throw new Error("Failed to fetch transcript");
+                
+                videoContext = await response.text();
+                
+                // Enable Chat
+                document.getElementById('userInput').disabled = false;
+                document.getElementById('sendBtn').disabled = false;
+                document.getElementById('sendBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                addMessage("System", "Video content decrypted and loaded. You can now chat.");
+                status.classList.add('hidden');
+            } catch (err) {
+                alert("Error: " + err.message);
+                status.classList.add('hidden');
+            } finally {
+                loadBtn.disabled = false;
+                loadBtn.classList.remove('opacity-50');
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            const apiKey = localStorage.getItem('or_api_key');
+            const model = localStorage.getItem('or_model_name');
+
+            if (!text) return;
+            if (!apiKey) return toggleSettings(true);
+
+            addMessage("User", text);
+            input.value = "";
+
+            // Show Thinking
+            const thinkingId = "think-" + Date.now();
+            addMessage("AI", "Interrogating data...", thinkingId);
+
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${apiKey}`,
+                        "Content-Type": "application/json",
+                        "HTTP-Referer": window.location.href,
+                        "X-Title": "YT Video Hacker"
+                    },
+                    body: JSON.stringify({
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": `You are a helpful assistant. Use the following transcript to answer the user's questions: ${videoContext}`},
+                            {"role": "user", "content": text}
+                        ]
+                    })
+                });
+
+                const data = await response.json();
+                const aiResponse = data.choices[0].message.content;
+                
+                document.getElementById(thinkingId).innerText = aiResponse;
+            } catch (err) {
+                document.getElementById(thinkingId).innerText = "Error: System link failed. Check API key/model.";
+            }
+        }
+
+        function addMessage(sender, text, id = null) {
+            const messages = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = `flex ${sender === 'User' ? 'justify-end' : 'justify-start'}`;
+            
+            const contentClass = sender === 'User' 
+                ? 'bg-blue-600 rounded-tr-none' 
+                : 'glass rounded-tl-none border-white/10';
+
+            div.innerHTML = `
+                <div class="${contentClass} rounded-2xl p-3 max-w-[85%] text-sm shadow-lg">
+                    <p id="${id || ''}" class="whitespace-pre-wrap">${text}</p>
+                </div>
+            `;
+            
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        // Handle Enter Key
+        document.getElementById('userInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
+
